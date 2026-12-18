@@ -1,0 +1,6 @@
+{
+  "name": "Access Control Pro",
+  "description": "Smart Device Access & Permission Management with user-consented sharing, real-time Firestore sync, and admin oversight.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

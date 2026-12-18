@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user profile and security posture summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Verified account email" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "phoneNumber": { "type": "string", "description": "Optional verified phone number" },
+        "phoneVerified": { "type": "boolean", "description": "Whether phone OTP verification succeeded" },
+        "emailVerified": { "type": "boolean", "description": "Whether email is verified" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "permissionCompletionPct": { "type": "integer", "description": "Percentage 0-100" },
+        "deviceCount": { "type": "integer", "description": "Registered device count" },
+        "lastLoginAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "email", "displayName", "phoneVerified", "emailVerified", "role", "accountStatus", "permissionCompletionPct", "deviceCount", "lastLoginAt", "createdAt", "updatedAt"]
+    },
+    "DeviceRecord": {
+      "title": "DeviceRecord",
+      "description": "Registered Android device telemetry and session state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "manufacturer": { "type": "string" },
+        "model": { "type": "string" },
+        "androidVersion": { "type": "string" },
+        "appVersion": { "type": "string" },
+        "availableStorageBytes": { "type": "integer" },
+        "totalStorageBytes": { "type": "integer" },
+        "batteryLevel": { "type": "integer" },
+        "charging": { "type": "boolean" },
+        "networkType": { "type": "string" },
+        "registrationStatus": { "type": "string", "enum": ["active", "disconnected"] },
+        "locationSharingActive": { "type": "boolean" },
+        "lastLatitude": { "type": "number" },
+        "lastLongitude": { "type": "number" },
+        "lastLocationAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceName", "manufacturer", "model", "androidVersion", "appVersion", "availableStorageBytes", "totalStorageBytes", "batteryLevel", "charging", "networkType", "registrationStatus", "locationSharingActive", "lastActiveAt", "createdAt", "updatedAt"]
+    },
+    "PermissionState": {
+      "title": "PermissionState",
+      "description": "Explicit per-permission consent and Android status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "permissionKey": { "type": "string" },
+        "permissionName": { "type": "string" },
+        "purpose": { "type": "string" },
+        "status": { "type": "string", "enum": ["granted", "denied", "not_requested", "picker_only", "revoked"] },
+        "sharedWithAdmin": { "type": "boolean" },
+        "lastUpdatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceId", "permissionKey", "permissionName", "purpose", "status", "sharedWithAdmin", "lastUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ConsentRecord": {
+      "title": "ConsentRecord",
+      "description": "Immutable consent grant and withdrawal ledger.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "category": { "type": "string" },
+        "action": { "type": "string", "enum": ["granted", "revoked", "withdrawn", "admin_revoked"] },
+        "purpose": { "type": "string" },
+        "grantedToAdmin": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceId", "category", "action", "purpose", "grantedToAdmin", "createdAt"]
+    },
+    "SharedMedia": {
+      "title": "SharedMedia",
+      "description": "User-selected photo or video shared via Android Photo Picker.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["photo", "video"] },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "thumbnailBase64": { "type": "string" },
+        "checksumSha256": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "revoked", "removed_by_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceId", "mediaType", "fileName", "mimeType", "sizeBytes", "checksumSha256", "status", "createdAt", "updatedAt"]
+    },
+    "SharedFile": {
+      "title": "SharedFile",
+      "description": "User-selected document or folder shared via Storage Access Framework.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "previewText": { "type": "string" },
+        "thumbnailBase64": { "type": "string" },
+        "checksumSha256": { "type": "string" },
+        "folder": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "revoked", "removed_by_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceId", "fileName", "mimeType", "sizeBytes", "checksumSha256", "folder", "status", "createdAt", "updatedAt"]
+    },
+    "SharedContact": {
+      "title": "SharedContact",
+      "description": "Explicitly approved contact shared by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "contactName": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "email": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "revoked", "removed_by_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "deviceId", "contactName", "phoneNumber", "status", "createdAt", "updatedAt"]
+    },
+    "AccessLog": {
+      "title": "AccessLog",
+      "description": "Immutable security and access audit event.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actorId": { "type": "string" },
+        "actorRole": { "type": "string", "enum": ["user", "admin", "system"] },
+        "eventType": { "type": "string" },
+        "summary": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorId", "actorRole", "eventType", "summary", "details", "createdAt"]
+    },
+    "SecurityNotification": {
+      "title": "SecurityNotification",
+      "description": "Real-time login, permission, and admin action alerts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["login_alert", "permission_change", "admin_action", "security"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "category", "read", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Registered user profiles and status."
+    },
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/DeviceRecord" },
+      "description": "Registered Android devices and live telemetry."
+    },
+    "/permissions/{permissionRecordId}": {
+      "schema": { "$ref": "#/entities/PermissionState" },
+      "description": "Per-device permission records with purpose and status."
+    },
+    "/consents/{consentId}": {
+      "schema": { "$ref": "#/entities/ConsentRecord" },
+      "description": "Immutable user consent ledger."
+    },
+    "/shared_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/SharedMedia" },
+      "description": "User-approved photos and videos from Photo Picker."
+    },
+    "/shared_files/{fileId}": {
+      "schema": { "$ref": "#/entities/SharedFile" },
+      "description": "User-approved files and folders from SAF."
+    },
+    "/shared_contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/SharedContact" },
+      "description": "Individually selected and approved contacts."
+    },
+    "/access_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AccessLog" },
+      "description": "Immutable security and access logs."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/SecurityNotification" },
+      "description": "Security and permission change notifications."
+    }
+  }
+}

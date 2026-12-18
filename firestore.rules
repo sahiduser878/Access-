@@ -1,0 +1,370 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+    // Zero-lookup verified admin check (safe for both get and list queries)
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'sahid50534@gmail.com';
+    }
+
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 150 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 30)) &&
+             data.phoneVerified is bool &&
+             data.emailVerified is bool &&
+             data.role in ['user', 'admin'] &&
+             data.accountStatus in ['active', 'suspended'] &&
+             data.permissionCompletionPct is int && data.permissionCompletionPct >= 0 && data.permissionCompletionPct <= 100 &&
+             data.deviceCount is int && data.deviceCount >= 0 && data.deviceCount <= 50 &&
+             isValidTimestamp(data.lastLoginAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDevice(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 100 &&
+             data.manufacturer is string && data.manufacturer.size() <= 80 &&
+             data.model is string && data.model.size() <= 80 &&
+             data.androidVersion is string && data.androidVersion.size() <= 40 &&
+             data.appVersion is string && data.appVersion.size() <= 40 &&
+             data.availableStorageBytes is int && data.availableStorageBytes >= 0 &&
+             data.totalStorageBytes is int && data.totalStorageBytes >= 0 &&
+             data.batteryLevel is int && data.batteryLevel >= 0 && data.batteryLevel <= 100 &&
+             data.charging is bool &&
+             data.networkType is string && data.networkType.size() <= 40 &&
+             data.registrationStatus in ['active', 'disconnected'] &&
+             data.locationSharingActive is bool &&
+             (!('lastLatitude' in data) || (data.lastLatitude is number && data.lastLatitude >= -90 && data.lastLatitude <= 90)) &&
+             (!('lastLongitude' in data) || (data.lastLongitude is number && data.lastLongitude >= -180 && data.lastLongitude <= 180)) &&
+             (!('lastLocationAt' in data) || isValidTimestamp(data.lastLocationAt)) &&
+             isValidTimestamp(data.lastActiveAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPermission(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deviceId is string && isValidId(data.deviceId) &&
+             data.permissionKey is string && data.permissionKey.size() >= 1 && data.permissionKey.size() <= 50 &&
+             data.permissionName is string && data.permissionName.size() >= 1 && data.permissionName.size() <= 80 &&
+             data.purpose is string && data.purpose.size() >= 1 && data.purpose.size() <= 300 &&
+             data.status in ['granted', 'denied', 'not_requested', 'picker_only', 'revoked'] &&
+             data.sharedWithAdmin is bool &&
+             isValidTimestamp(data.lastUpdatedAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConsent(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deviceId is string && isValidId(data.deviceId) &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.action in ['granted', 'revoked', 'withdrawn', 'admin_revoked'] &&
+             data.purpose is string && data.purpose.size() >= 1 && data.purpose.size() <= 300 &&
+             data.grantedToAdmin is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSharedMedia(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deviceId is string && isValidId(data.deviceId) &&
+             data.mediaType in ['photo', 'video'] &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 &&
+             (!('thumbnailBase64' in data) || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 350000)) &&
+             data.checksumSha256 is string && data.checksumSha256.size() >= 1 && data.checksumSha256.size() <= 128 &&
+             data.status in ['active', 'revoked', 'removed_by_admin'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedFile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deviceId is string && isValidId(data.deviceId) &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 &&
+             (!('previewText' in data) || (data.previewText is string && data.previewText.size() <= 4000)) &&
+             (!('thumbnailBase64' in data) || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 350000)) &&
+             data.checksumSha256 is string && data.checksumSha256.size() >= 1 && data.checksumSha256.size() <= 128 &&
+             data.folder is bool &&
+             data.status in ['active', 'revoked', 'removed_by_admin'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedContact(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.deviceId is string && isValidId(data.deviceId) &&
+             data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 40 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             data.status in ['active', 'revoked', 'removed_by_admin'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAccessLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128 &&
+             data.actorRole in ['user', 'admin', 'system'] &&
+             data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 60 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 200 &&
+             data.details is string && data.details.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+             data.category in ['login_alert', 'permission_change', 'admin_action', 'security'] &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'phoneVerified', 'emailVerified', 'role', 'accountStatus', 'permissionCompletionPct', 'deviceCount', 'lastLoginAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'phoneNumber', 'phoneVerified', 'emailVerified', 'role', 'accountStatus', 'permissionCompletionPct', 'deviceCount', 'lastLoginAt', 'createdAt', 'updatedAt']) &&
+                       isValidUser(incoming()) &&
+                       (incoming().role == 'user' || isAdmin()) &&
+                       incoming().accountStatus == 'active';
+
+      allow update: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidUser(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(userId) &&
+                          incoming().role == existing().role &&
+                          incoming().accountStatus == existing().accountStatus &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phoneNumber', 'phoneVerified', 'emailVerified', 'permissionCompletionPct', 'deviceCount', 'lastLoginAt', 'updatedAt'])) ||
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'role', 'permissionCompletionPct', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /devices/{deviceId} {
+      allow get: if isValidId(deviceId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(deviceId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'deviceName', 'manufacturer', 'model', 'androidVersion', 'appVersion', 'availableStorageBytes', 'totalStorageBytes', 'batteryLevel', 'charging', 'networkType', 'registrationStatus', 'locationSharingActive', 'lastActiveAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceName', 'manufacturer', 'model', 'androidVersion', 'appVersion', 'availableStorageBytes', 'totalStorageBytes', 'batteryLevel', 'charging', 'networkType', 'registrationStatus', 'locationSharingActive', 'lastLatitude', 'lastLongitude', 'lastLocationAt', 'lastActiveAt', 'createdAt', 'updatedAt']) &&
+                       isValidDevice(incoming());
+
+      allow update: if isValidId(deviceId) &&
+                       isSignedIn() &&
+                       isValidDevice(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(existing().userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'androidVersion', 'appVersion', 'availableStorageBytes', 'totalStorageBytes', 'batteryLevel', 'charging', 'networkType', 'registrationStatus', 'locationSharingActive', 'lastLatitude', 'lastLongitude', 'lastLocationAt', 'lastActiveAt', 'updatedAt'])) ||
+                         (isAdmin() &&
+                          incoming().registrationStatus == 'disconnected' &&
+                          incoming().locationSharingActive == false &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['registrationStatus', 'locationSharingActive', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(deviceId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    match /permissions/{permissionRecordId} {
+      allow get: if isValidId(permissionRecordId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(permissionRecordId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'deviceId', 'permissionKey', 'permissionName', 'purpose', 'status', 'sharedWithAdmin', 'lastUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceId', 'permissionKey', 'permissionName', 'purpose', 'status', 'sharedWithAdmin', 'lastUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       isValidPermission(incoming());
+
+      allow update: if isValidId(permissionRecordId) &&
+                       isSignedIn() &&
+                       isValidPermission(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().deviceId == existing().deviceId &&
+                       incoming().permissionKey == existing().permissionKey &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(existing().userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sharedWithAdmin', 'lastUpdatedAt', 'updatedAt'])) ||
+                         // Admin can ONLY revoke sharing, never silently grant or activate user permissions
+                         (isAdmin() &&
+                          incoming().status == 'revoked' &&
+                          incoming().sharedWithAdmin == false &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sharedWithAdmin', 'lastUpdatedAt', 'updatedAt']))
+                       );
+
+      allow delete: if isValidId(permissionRecordId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    match /consents/{consentId} {
+      allow get: if isValidId(consentId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(consentId) &&
+                       isSignedIn() &&
+                       incoming().keys().hasAll(['userId', 'deviceId', 'category', 'action', 'purpose', 'grantedToAdmin', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceId', 'category', 'action', 'purpose', 'grantedToAdmin', 'createdAt']) &&
+                       isValidConsent(incoming()) && (
+                         (isOwner(incoming().userId) && incoming().action in ['granted', 'revoked', 'withdrawn']) ||
+                         (isAdmin() && incoming().action == 'admin_revoked' && incoming().grantedToAdmin == false)
+                       );
+
+      allow update: if false;
+      allow delete: if isValidId(consentId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    match /shared_media/{mediaId} {
+      allow get: if isValidId(mediaId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(mediaId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'deviceId', 'mediaType', 'fileName', 'mimeType', 'sizeBytes', 'checksumSha256', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceId', 'mediaType', 'fileName', 'mimeType', 'sizeBytes', 'thumbnailBase64', 'checksumSha256', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'active' &&
+                       isValidSharedMedia(incoming());
+
+      allow update: if isValidId(mediaId) &&
+                       isSignedIn() &&
+                       isValidSharedMedia(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().deviceId == existing().deviceId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(existing().userId) && incoming().status in ['active', 'revoked']) ||
+                         (isAdmin() && incoming().status == 'removed_by_admin')
+                       ) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(mediaId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    match /shared_files/{fileId} {
+      allow get: if isValidId(fileId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(fileId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'deviceId', 'fileName', 'mimeType', 'sizeBytes', 'checksumSha256', 'folder', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceId', 'fileName', 'mimeType', 'sizeBytes', 'previewText', 'thumbnailBase64', 'checksumSha256', 'folder', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'active' &&
+                       isValidSharedFile(incoming());
+
+      allow update: if isValidId(fileId) &&
+                       isSignedIn() &&
+                       isValidSharedFile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().deviceId == existing().deviceId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(existing().userId) && incoming().status in ['active', 'revoked']) ||
+                         (isAdmin() && incoming().status == 'removed_by_admin')
+                       ) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(fileId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    match /shared_contacts/{contactId} {
+      allow get: if isValidId(contactId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(contactId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'deviceId', 'contactName', 'phoneNumber', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceId', 'contactName', 'phoneNumber', 'email', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'active' &&
+                       isValidSharedContact(incoming());
+
+      allow update: if isValidId(contactId) &&
+                       isSignedIn() &&
+                       isValidSharedContact(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().deviceId == existing().deviceId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (isOwner(existing().userId) && incoming().status in ['active', 'revoked']) ||
+                         (isAdmin() && incoming().status == 'removed_by_admin')
+                       ) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(contactId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    match /access_logs/{logId} {
+      allow get: if isValidId(logId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(logId) &&
+                       isSignedIn() &&
+                       incoming().actorId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'actorId', 'actorRole', 'eventType', 'summary', 'details', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'actorId', 'actorRole', 'eventType', 'summary', 'details', 'createdAt']) &&
+                       isValidAccessLog(incoming()) && (
+                         (isOwner(incoming().userId) && incoming().actorRole in ['user', 'system']) ||
+                         (isAdmin() && incoming().actorRole == 'admin')
+                       );
+
+      allow update: if false;
+      allow delete: if isValidId(logId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(notificationId) &&
+                       isSignedIn() &&
+                       incoming().keys().hasAll(['userId', 'title', 'message', 'category', 'read', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'message', 'category', 'read', 'createdAt', 'updatedAt']) &&
+                       isValidNotification(incoming()) &&
+                       (isOwner(incoming().userId) || isAdmin());
+
+      allow update: if isValidId(notificationId) &&
+                       isSignedIn() &&
+                       isValidNotification(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isOwner(existing().userId) || isAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+      allow delete: if isValidId(notificationId) && (isOwner(existing().userId) || isAdmin());
+    }
+  }
+}
